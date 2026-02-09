@@ -1,0 +1,2413 @@
+<meta name='viewport' content='width=device-width, initial-scale=1'/><!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Mutant Throne: Wasteland v3.2</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="theme-color" content="#050303">
+  
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+
+  <!-- Tone.js for Audio -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.min.js"></script>
+
+  <style>
+    /* --- CORE & RESET --- */
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+    html, body { 
+      margin:0; padding:0; width:100%; height:100%; 
+      background:#050303; overflow:hidden; touch-action:none; 
+      font-family: 'VT323', monospace; color:#fff; 
+      image-rendering: pixelated;
+    }
+    
+    #gameCanvas { 
+      display:block; width:100%; height:100%; 
+      background:#16100c; 
+      image-rendering: crisp-edges;
+    }
+
+    /* --- CRT OVERLAY MEJORADO --- */
+    #crt-overlay {
+      position: fixed; inset: 0; pointer-events: none; z-index: 50;
+      background: 
+        linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%),
+        linear-gradient(90deg, rgba(255, 0, 0, 0.06), rgba(0, 255, 0, 0.02), rgba(0, 0, 255, 0.06));
+      background-size: 100% 4px, 6px 100%;
+      box-shadow: inset 0 0 100px rgba(0,0,0,0.8);
+    }
+
+    #crt-overlay::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(
+        ellipse at center,
+        transparent 30%,
+        rgba(0, 0, 0, 0.5) 100%
+      );
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    #crt-overlay::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(
+        rgba(18, 16, 16, 0.15) 50%,
+        rgba(0, 0, 0, 0.3) 50%
+      );
+      background-size: 100% 3px;
+      animation: scanline 6s linear infinite;
+      pointer-events: none;
+      z-index: 2;
+    }
+
+    @keyframes scanline {
+      0% { transform: translateY(-100%); }
+      100% { transform: translateY(100%); }
+    }
+
+    /* Efecto de parpadeo CRT */
+    @keyframes crtFlicker {
+      0%, 100% { opacity: 0.98; }
+      50% { opacity: 1; }
+    }
+
+    /* Efecto de golpe */
+    @keyframes hitFlash {
+      0%, 100% { background-color: transparent; }
+      50% { background-color: rgba(255, 0, 0, 0.3); }
+    }
+
+    .hit-flash {
+      animation: hitFlash 0.3s ease-out;
+    }
+
+    /* --- HUD MEJORADO --- */
+    #hud { 
+      position:fixed; top:12px; left:12px; right:12px; 
+      display:flex; justify-content:space-between; 
+      font-size:20px; text-shadow:2px 2px 0 #000; z-index:10; 
+      pointer-events: none;
+    }
+    .hud-col { display:flex; flex-direction:column; gap:6px; }
+    .bar-container { 
+      position:relative; width:160px; height:16px; 
+      background:#22110c; border:2px solid #4d2f21; 
+      border-radius: 2px;
+      overflow: hidden;
+      box-shadow: inset 0 0 5px rgba(0,0,0,0.5);
+    }
+    .bar-fill { 
+      height:100%; 
+      transition:width 0.15s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+      position: relative;
+    }
+    .bar-fill::after {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.2), transparent);
+      animation: barShine 2s infinite;
+    }
+    @keyframes barShine {
+      0% { transform: translateX(-100%); }
+      100% { transform: translateX(100%); }
+    }
+    
+    #hpBar { 
+      background: linear-gradient(90deg, #ff4444, #ff9900);
+      box-shadow: 0 0 10px rgba(255, 68, 68, 0.5);
+    }
+    #xpBar { 
+      background: linear-gradient(90deg, #8c52ff, #b794f6);
+      box-shadow: 0 0 10px rgba(140, 82, 255, 0.5);
+    }
+    
+    .bar-label { 
+      position:absolute; top:-3px; left:6px; 
+      font-size:16px; color:#fff; text-shadow:1px 1px 0 #000;
+      font-family: 'VT323', monospace;
+      letter-spacing: 1px;
+    }
+    .stat-row { display: flex; align-items: center; gap: 10px; }
+    .big-text { 
+      font-family: 'Press Start 2P', cursive; 
+      font-size: 14px; 
+      color: #f6d48b; 
+      margin-bottom: 4px;
+      text-shadow: 0 0 5px rgba(246, 212, 139, 0.5);
+    }
+    
+    #weaponDisplay { 
+      position:fixed; top:70px; right:12px; z-index:10;
+      background:rgba(20, 10, 5, 0.85); padding:10px 15px; 
+      border:3px solid #f6d48b; color:#f6d48b; 
+      font-family: 'Press Start 2P', cursive; font-size: 12px;
+      text-transform: uppercase; text-align: right;
+      transform: skewX(-8deg);
+      pointer-events: none;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.7);
+      border-radius: 2px;
+      text-shadow: 1px 1px 0 #000;
+    }
+
+    /* Indicador de recarga */
+    #reloadIndicator {
+      position: fixed;
+      bottom: 140px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 200px;
+      height: 5px;
+      background: rgba(0,0,0,0.7);
+      border: 1px solid #f6d48b;
+      display: none;
+      z-index: 30;
+      border-radius: 2px;
+      overflow: hidden;
+    }
+
+    #reloadFill {
+      height: 100%;
+      background: linear-gradient(90deg, #f6d48b, #ff9900);
+      width: 0%;
+      transition: width linear;
+    }
+
+    /* --- CONTROLES UI MEJORADOS --- */
+    .touch-btn {
+      pointer-events: auto; 
+      background: linear-gradient(145deg, rgba(70,40,25,0.95), rgba(40,20,10,0.95));
+      border: 2px solid #8b5a2b;
+      color: #ffe6a3; 
+      font-family: 'VT323', monospace; 
+      font-size: 22px;
+      padding: 8px 14px; 
+      border-radius: 4px; 
+      margin-bottom: 6px;
+      text-transform: uppercase; 
+      box-shadow: 0 5px 0 #2a160a, 0 0 10px rgba(139, 90, 43, 0.5);
+      display: flex; 
+      align-items: center; 
+      justify-content: center;
+      transition: all 0.1s;
+      text-shadow: 1px 1px 0 #000;
+    }
+    .touch-btn:active { 
+      transform: translateY(5px); 
+      box-shadow: 0 0 0 #2a160a, 0 0 15px rgba(139, 90, 43, 0.8);
+    }
+
+    /* Top Center Controls Container */
+    #top-controls {
+      position: fixed; 
+      top: 12px; 
+      left: 50%; 
+      transform: translateX(-50%);
+      z-index: 100; 
+      display: flex; 
+      gap: 15px;
+      background: rgba(0,0,0,0.3);
+      padding: 5px 15px;
+      border-radius: 20px;
+      border: 1px solid rgba(255,255,255,0.1);
+    }
+
+    /* Joysticks mejorados */
+    .joy-zone { 
+      position: fixed; 
+      bottom: 50px; 
+      width: 150px; 
+      height: 150px; 
+      z-index: 20; 
+      pointer-events: none; 
+    }
+    #zone-left { left: 40px; }
+    #zone-right { right: 40px; }
+    
+    .joy-stick { 
+      position: absolute; 
+      width: 70px; 
+      height: 70px; 
+      background: radial-gradient(circle, rgba(255, 230, 163, 0.9), rgba(255, 200, 100, 0.7));
+      border: 3px solid rgba(255, 230, 163, 0.9);
+      border-radius: 50%; 
+      top: 50%; 
+      left: 50%; 
+      transform: translate(-50%, -50%);
+      pointer-events: none; 
+      display: none;
+      box-shadow: 0 0 20px rgba(255,230,163,0.6);
+      filter: drop-shadow(0 0 5px rgba(255,230,163,0.8));
+    }
+    .joy-base {
+      position: absolute; 
+      width: 100%; 
+      height: 100%;
+      border: 3px dashed rgba(255,255,255,0.2); 
+      border-radius: 50%;
+      background: rgba(0,0,0,0.2);
+      box-shadow: inset 0 0 15px rgba(0,0,0,0.5);
+    }
+
+    /* --- OVERLAY MENU MEJORADO --- */
+    #overlay { 
+      position:fixed; inset:0; background:rgba(10,5,5,0.98); 
+      display:flex; flex-direction:column; align-items:center; justify-content:center; 
+      z-index:200; padding:20px; text-align:center;
+      font-family: 'VT323', monospace;
+    }
+    
+    h1 { 
+      font-family: 'Press Start 2P', cursive; 
+      color: #ffe6a3; 
+      font-size: 32px; 
+      line-height: 1.4; 
+      margin: 0 0 10px 0;
+      text-shadow: 4px 4px 0 #b68129, 0 0 20px rgba(246, 212, 139, 0.5);
+      animation: titleGlow 2s infinite alternate;
+    }
+    
+    @keyframes titleGlow {
+      0% { text-shadow: 4px 4px 0 #b68129, 0 0 15px rgba(246, 212, 139, 0.5); }
+      100% { text-shadow: 4px 4px 0 #b68129, 0 0 30px rgba(246, 212, 139, 0.8); }
+    }
+    
+    .subtitle { 
+      font-size: 22px; 
+      color: #c9aa7e; 
+      margin-bottom: 15px; 
+      letter-spacing: 3px;
+      text-shadow: 0 0 10px rgba(201, 170, 126, 0.5);
+    }
+    
+    .credits { 
+      font-size: 12px; 
+      color: #8cf5ff; 
+      margin-bottom: 40px; 
+      font-family: 'Press Start 2P'; 
+      text-transform: uppercase;
+      text-shadow: 0 0 10px rgba(140, 245, 255, 0.7);
+      animation: pulse 2s infinite;
+      letter-spacing: 1px;
+    }
+    @keyframes pulse { 
+      0%, 100% { opacity: 0.8; text-shadow: 0 0 8px rgba(140, 245, 255, 0.5); }
+      50% { opacity: 1; text-shadow: 0 0 20px rgba(140, 245, 255, 0.9); }
+    }
+
+    .char-select-container {
+      display: flex; 
+      flex-direction: column; 
+      gap: 15px; 
+      width: 100%; 
+      max-width: 420px;
+      margin: 20px 0;
+    }
+    
+    .btn-main {
+      font-family: 'Press Start 2P', cursive; 
+      font-size: 16px;
+      padding: 20px; 
+      width: 100%; 
+      border: 4px solid #ffe6a3;
+      background: linear-gradient(145deg, #e3b758, #d4a747);
+      color: #2a160a; 
+      cursor: pointer;
+      text-transform: uppercase; 
+      margin-top: 20px;
+      box-shadow: 8px 8px 0 rgba(0,0,0,0.5);
+      transition: transform 0.1s, box-shadow 0.1s;
+      text-shadow: 1px 1px 0 rgba(255,255,255,0.5);
+    }
+    .btn-main:hover, .btn-main:active { 
+      transform: translate(4px, 4px); 
+      box-shadow: 4px 4px 0 rgba(0,0,0,0.5);
+    }
+
+    .btn-char {
+      background: linear-gradient(145deg, #3a2819, #2a160a);
+      border: 3px solid #8b5a2b;
+      color: #c9aa7e;
+      padding: 18px; 
+      text-align: left; 
+      cursor: pointer; 
+      position: relative;
+      transition: all 0.2s;
+      box-shadow: 0 4px 8px rgba(0,0,0,0.3);
+      border-radius: 4px;
+    }
+    .btn-char:hover, .btn-char:active { 
+      transform: scale(0.98); 
+      box-shadow: 0 2px 4px rgba(0,0,0,0.5);
+      border-color: #b68129;
+      background: linear-gradient(145deg, #4a3829, #3a261a);
+    }
+    
+    .btn-char h3 { 
+      margin: 0; 
+      font-family: 'Press Start 2P'; 
+      font-size: 14px; 
+      margin-bottom: 8px; 
+      pointer-events: none;
+      color: #ffe6a3;
+    }
+    .btn-char small { 
+      font-size: 20px; 
+      display: block; 
+      pointer-events: none;
+      color: #a38b6d;
+    }
+
+    /* Efecto de selección de personaje */
+    .btn-char.selected {
+      border-color: #42b883;
+      box-shadow: 0 0 20px rgba(66, 184, 131, 0.5);
+      background: linear-gradient(145deg, #3a4939, #2a362a);
+    }
+
+    /* Ajustes Landscape */
+    @media (min-aspect-ratio: 1/1) {
+      .char-select-container { 
+        flex-direction: row; 
+        flex-wrap: wrap; 
+        justify-content: center;
+      }
+      .btn-char { 
+        flex: 1; 
+        min-width: 30%; 
+        max-width: 180px;
+      }
+      #hud { 
+        padding: 0 25px; 
+        top: 15px;
+      }
+      .joy-zone { 
+        bottom: 40px; 
+        width: 140px; 
+        height: 140px;
+      }
+      #zone-left { left: 35px; }
+      #zone-right { right: 35px; }
+      .touch-btn {
+        font-size: 20px;
+        padding: 7px 12px;
+      }
+    }
+
+    /* Responsive móvil */
+    @media (max-width: 480px) {
+      h1 { font-size: 24px; }
+      .subtitle { font-size: 18px; }
+      .btn-main { font-size: 14px; padding: 16px; }
+      .btn-char h3 { font-size: 12px; }
+      .btn-char small { font-size: 18px; }
+      .joy-zone { 
+        width: 130px; 
+        height: 130px;
+        bottom: 45px;
+      }
+      #zone-left { left: 25px; }
+      #zone-right { right: 25px; }
+      .joy-stick { width: 60px; height: 60px; }
+    }
+
+    /* Contador de enemigos destacado */
+    #enemiesCount {
+      background: rgba(255, 68, 68, 0.2);
+      padding: 4px 10px;
+      border-radius: 10px;
+      border: 2px solid rgba(255, 68, 68, 0.5);
+      animation: enemyPulse 3s infinite;
+    }
+
+    @keyframes enemyPulse {
+      0%, 100% { border-color: rgba(255, 68, 68, 0.5); }
+      50% { border-color: rgba(255, 68, 68, 0.8); }
+    }
+  </style>
+</head>
+<body>
+
+<div id="crt-overlay"></div>
+<canvas id="gameCanvas"></canvas>
+
+<div id="hud">
+  <div class="hud-col" id="hud-left">
+    <div class="stat-row">
+      <div class="bar-container">
+        <div id="hpBar" class="bar-fill"></div>
+        <div class="bar-label">SALUD <span id="hpText">100/100</span></div>
+      </div>
+    </div>
+    <div class="stat-row">
+      <div class="bar-container" style="border-color:#4a2a6d; background:#151025;">
+        <div id="xpBar" class="bar-fill" style="width:0%"></div>
+        <div class="bar-label">NIVEL <span id="lvlText">1</span></div>
+      </div>
+    </div>
+    <div style="margin-top:6px;">
+      <span id="ammoText" style="color:#42b883; text-shadow: 0 0 3px rgba(66, 184, 131, 0.7);">BALAS: 100</span>
+    </div>
+  </div>
+  
+  <div class="hud-col" id="hud-right" style="text-align:right;">
+    <div class="big-text" id="areaText">1-1</div>
+    <div style="color:#ddd;">ENEMIGOS: <span id="enemiesText" style="color:#ff4444;">0</span></div>
+    <div id="enemiesCount" style="margin-top:4px; display:none;">
+      <span id="waveTimer">60s</span>
+    </div>
+  </div>
+</div>
+
+<div id="weaponDisplay">REVOLVER</div>
+<div id="reloadIndicator"><div id="reloadFill"></div></div>
+
+<div id="top-controls">
+  <button id="mute-btn" class="touch-btn">🔊</button>
+  <button id="pause-btn" class="touch-btn">II</button>
+</div>
+
+<div id="zone-left" class="joy-zone"><div class="joy-base"></div><div id="stick-left" class="joy-stick"></div></div>
+<div id="zone-right" class="joy-zone"><div class="joy-base"></div><div id="stick-right" class="joy-stick"></div></div>
+
+<div id="overlay">
+  <div id="overlay-content" style="width:100%; max-width:500px; display:flex; flex-direction:column; align-items:center;"></div>
+</div>
+
+<script>
+(function(){
+  /* ===== PALETA DE COLORES UNIFICADA ===== */
+  const COLOR = {
+    player: {
+      fish: '#42b883',
+      crystal: '#b794f6',
+      eyes: '#f6d48b'
+    },
+    ui: {
+      primary: '#f6d48b',
+      secondary: '#ffe6a3',
+      accent: '#e3b758',
+      danger: '#ff4444',
+      dangerDark: '#bd3838',
+      success: '#42b883',
+      energy: '#8cf5ff',
+      highlight: '#ff9900'
+    },
+    enemies: {
+      maggot: '#f6d48b',
+      scorpion: '#42b883',
+      bandit: '#b794f6'
+    },
+    weapons: {
+      bullet: '#fff7a5',
+      shell: '#ffcc66',
+      energy: '#8cf5ff'
+    },
+    background: {
+      dark: '#050303',
+      medium: '#16100c',
+      light: '#22110c'
+    }
+  };
+
+  /* ===== INITIALIZATION ===== */
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d', { alpha: false });
+  
+  // UI References
+  const ui = {
+    hpBar: document.getElementById('hpBar'), 
+    hpText: document.getElementById('hpText'),
+    xpBar: document.getElementById('xpBar'), 
+    lvlText: document.getElementById('lvlText'),
+    ammoText: document.getElementById('ammoText'), 
+    areaText: document.getElementById('areaText'),
+    enemiesText: document.getElementById('enemiesText'), 
+    weapon: document.getElementById('weaponDisplay'),
+    overlay: document.getElementById('overlay'), 
+    content: document.getElementById('overlay-content'),
+    pauseBtn: document.getElementById('pause-btn'), 
+    muteBtn: document.getElementById('mute-btn'),
+    stickL: document.getElementById('stick-left'), 
+    stickR: document.getElementById('stick-right'),
+    zoneL: document.getElementById('zone-left'), 
+    zoneR: document.getElementById('zone-right'),
+    reloadIndicator: document.getElementById('reloadIndicator'),
+    reloadFill: document.getElementById('reloadFill'),
+    enemiesCount: document.getElementById('enemiesCount'),
+    waveTimer: document.getElementById('waveTimer')
+  };
+
+  // State
+  let width, height;
+  const STATE = { MENU:'menu', PLAY:'play', PAUSE:'pause', GAMEOVER:'gameover' };
+  let gameState = STATE.MENU;
+  
+  // Audio State
+  let audioCtxInitialized = false;
+  let isMuted = false;
+  
+  // Audio (Tone.js)
+  let synthShoot, synthExp, synthPickup, synthHit, synthMelee, synthHeal, synthEnemyShoot, synthLevelUp;
+
+  // Limitador simple de SFX para evitar saturación (freeze en móviles)
+  let __lastSfxAt = 0;
+  function canPlaySfx(minMs = 25){
+    const now = Date.now();
+    if(now - __lastSfxAt >= minMs){
+      __lastSfxAt = now;
+      return true;
+    }
+    return false;
+  }
+
+  
+  async function initAudio(){
+    if(audioCtxInitialized) return;
+    try {
+      await Tone.start();
+      Tone.Destination.volume.value = 0; 
+      
+      audioCtxInitialized = true;
+      
+      // Sonidos de disparo del jugador
+      synthShoot = new Tone.PolySynth(Tone.Synth, { 
+        oscillator: { type: "square" }, 
+        envelope: { attack: 0.005, decay: 0.1, sustain: 0, release: 0.08 } 
+      }).toDestination();
+      synthShoot.volume.value = -8;
+      
+      // Sonidos de disparo enemigo
+      synthEnemyShoot = new Tone.PolySynth(Tone.Synth, { 
+        oscillator: { type: "sawtooth" }, 
+        envelope: { attack: 0.01, decay: 0.15, sustain: 0, release: 0.1 } 
+      }).toDestination();
+      synthEnemyShoot.volume.value = -10;
+
+      // Sonido de impacto
+      synthHit = new Tone.MembraneSynth({ 
+        pitchDecay: 0.05, 
+        octaves: 5, 
+        oscillator: { type: "sine" }, 
+        envelope: { attack: 0.001, decay: 0.2, sustain: 0, release: 0.1 } 
+      }).toDestination();
+      synthHit.volume.value = -5;
+      
+      // Sonido de explosión
+      synthExp = new Tone.NoiseSynth({ 
+        noise: { type: "brown" }, 
+        envelope: { attack: 0.01, decay: 0.4, sustain: 0, release: 0.3 } 
+      }).toDestination();
+      synthExp.volume.value = -10;
+      
+      // Sonido de pickup
+      synthPickup = new Tone.Synth({ 
+        oscillator: { type: "triangle" }, 
+        envelope: { attack: 0.01, decay: 0.1, sustain: 0.1, release: 0.5 } 
+      }).toDestination();
+      synthPickup.volume.value = -10;
+
+      // Sonido de curación
+      synthHeal = new Tone.Synth({ 
+        oscillator: { type: "sine" }, 
+        envelope: { attack: 0.1, decay: 0.5, sustain: 0.2, release: 1 } 
+      }).toDestination();
+      synthHeal.volume.value = -8;
+      
+      // Sonido de ataque cuerpo a cuerpo
+      synthMelee = new Tone.NoiseSynth({ 
+        noise: { type: "pink" }, 
+        envelope: { attack: 0.005, decay: 0.1, sustain: 0, release: 0.05 } 
+      }).toDestination();
+      synthMelee.volume.value = -8;
+      
+      // Sonido de subida de nivel
+      synthLevelUp = new Tone.Synth({ 
+        oscillator: { type: "sawtooth" }, 
+        envelope: { attack: 0.05, decay: 0.3, sustain: 0.1, release: 0.5 } 
+      }).toDestination();
+      synthLevelUp.volume.value = -6;
+      
+    } catch(e) { console.warn('Audio init warning:', e); }
+  }
+
+  
+  // Desbloqueo de audio en móviles/desktop: primer gesto
+  document.addEventListener('pointerdown', () => { try { initAudio(); } catch(e) {} }, { once:true, passive:true });
+
+  function toggleMute() {
+    isMuted = !isMuted;
+    if(audioCtxInitialized) {
+        Tone.Destination.mute = isMuted;
+    }
+    ui.muteBtn.innerText = isMuted ? '🔇' : '🔊';
+    ui.muteBtn.style.background = isMuted ? 
+      'linear-gradient(145deg, rgba(50,25,25,0.95), rgba(30,10,10,0.95))' : 
+      'linear-gradient(145deg, rgba(70,40,25,0.95), rgba(40,20,10,0.95))';
+  }
+
+  // Config Data
+  const WEAPONS = {
+    revolver: { 
+      name: 'REVOLVER', 
+      type:'bullet', 
+      dmg: 14, 
+      rate: 0.4, 
+      speed: 13, 
+      spread: 0.04, 
+      count:1, 
+      auto:false, 
+      cost:1 
+    },
+    shotgun:  { 
+      name: 'ESCOPETA', 
+      type:'shell', 
+      dmg: 10, 
+      rate: 1.1, 
+      speed: 10, 
+      spread: 0.25, 
+      count:8, 
+      auto:false, 
+      cost:2 
+    },
+    machine:  { 
+      name: 'AMETRALLADORA', 
+      type:'bullet', 
+      dmg: 8, 
+      rate: 0.1, 
+      speed: 15, 
+      spread: 0.12, 
+      count:1, 
+      auto:true, 
+      cost:1 
+    },
+    plasma:   { 
+      name: 'CAÑON PLASMA', 
+      type:'energy', 
+      dmg: 45, 
+      rate: 0.6, 
+      speed: 7, 
+      spread: 0, 
+      count:1, 
+      auto:true, 
+      cost:2, 
+      size:12 
+    }
+  };
+  
+  const CHARACTERS = {
+    fish: { 
+      name:'FISH', 
+      hp:100, 
+      spd:1.1, 
+      color:COLOR.player.fish,
+      desc:'Rápido y ágil. +25% munición.'
+    },
+    crystal: { 
+      name:'CRYSTAL', 
+      hp:150, 
+      spd:0.8, 
+      color:COLOR.player.crystal,
+      desc:'Resistente y fuerte. +50% vida.'
+    },
+    eyes: { 
+      name:'EYES', 
+      hp:85, 
+      spd:1.15, 
+      color:COLOR.player.eyes,
+      desc:'Percepción aumentada. +20% velocidad.'
+    }
+  };
+
+  // Game Objects
+  let player = { 
+    x:0, y:0, r:14, 
+    hp:100, maxHp:100, 
+    xp:0, lvl:1, nextXp:50, 
+    speed:4, 
+    weapon: 'revolver', 
+    ammo:{bullet:0, shell:0, energy:0}, 
+    vx:0, vy:0, 
+    char:'fish', 
+    iframe:0, 
+    angle:0, 
+    reload:0,
+    score:0
+  };
+  
+  let bullets = [], enemies = [], particles = [], texts = [], props = [], lootChests = [], medkits = [], portal = null;
+  let cam = { x:0, y:0, shake:0, offX:0, offY:0 }; 
+  let wave = 1, waveTimer = 60, enemiesToSpawn = 0, waveStartTime = 0;
+  let isLevelTransition = false;
+  
+  // Input State
+  let joyL = { active:false, dx:0, dy:0, id:null, originX:0, originY:0 };
+
+  // Desktop input (teclado + ratón). Se ignora si hay touch activo.
+  const keys = { up:false, down:false, left:false, right:false };
+  let mouse = { x: 0, y: 0, down: false, active: false };
+  let mouseShootTimer = 0;
+  let lastTouchAt = 0;
+
+  let joyR = { active:false, dx:0, dy:0, id:null, originX:0, originY:0, shootTimer:0 };
+
+  function resize() {
+    width = window.innerWidth; 
+    height = window.innerHeight;
+    canvas.width = width; 
+    canvas.height = height;
+    ctx.imageSmoothingEnabled = false;
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  /* ===== GAMEPLAY LOGIC ===== */
+
+  function startWave() {
+    isLevelTransition = false;
+    enemiesToSpawn = 5 + Math.floor(wave * 2.2);
+    waveTimer = 60;
+    waveStartTime = Date.now();
+    ui.areaText.innerText = `ZONA ${wave}`;
+    ui.enemiesCount.style.display = 'flex';
+    
+    // Limpiar textos viejos
+    texts = texts.filter(t => t.life > 10);
+    
+    // Texto de inicio de oleada en posición superior
+    addFloatingText(width/2, 100, `ZONA ${wave}`, COLOR.ui.primary, 60, 1.5);
+    addFloatingText(width/2, 150, `${enemiesToSpawn} ENEMIGOS`, COLOR.ui.danger, 50, 1.2);
+    
+    // Aplicar efecto CRT parpadeante
+    canvas.style.animation = 'crtFlicker 0.3s 3';
+    setTimeout(() => { canvas.style.animation = ''; }, 1000);
+    
+    // Spawn de cofres según oleada
+    let chests = 1 + Math.floor(wave / 2) + Math.floor(Math.random() * 2);
+    for(let i = 0; i < chests; i++) {
+        let x, y, valid = false;
+        let attempts = 0;
+        
+        // Buscar posición válida lejos del jugador
+        while(!valid && attempts < 20) {
+            x = 60 + Math.random() * (width - 120);
+            y = 60 + Math.random() * (height - 120);
+            
+            // Verificar distancia al jugador y otros cofres
+            let distToPlayer = Math.hypot(x - player.x, y - player.y);
+            let tooClose = lootChests.some(c => Math.hypot(x - (c.x + c.w/2), y - (c.y + c.h/2)) < 80);
+            
+            if(distToPlayer > 150 && !tooClose) {
+                valid = true;
+            }
+            attempts++;
+        }
+        
+        if(valid) {
+            lootChests.push({
+                x: x - 12,
+                y: y - 12,
+                w: 24,
+                h: 24,
+                type: Math.random() > 0.7 ? 'rare' : 'common'
+            });
+        }
+    }
+  }
+
+  function initGame(charKey) {
+    const c = CHARACTERS[charKey];
+    
+    // Bonus según personaje
+    let ammoBonus = 1;
+    let speedBonus = 1;
+    let hpBonus = 1;
+    
+    switch(charKey) {
+      case 'fish': ammoBonus = 1.5; break;
+      case 'crystal': hpBonus = 1.5; break;
+      case 'eyes': speedBonus = 1.2; break;
+    }
+    
+    player = {
+      x: width/2, 
+      y: height/2, 
+      r: 14, 
+      hp: Math.floor(c.hp * hpBonus), 
+      maxHp: Math.floor(c.hp * hpBonus), 
+      xp: 0, 
+      lvl: 1, 
+      nextXp: 50,
+      speed: 3.5 * c.spd * speedBonus, 
+      weapon: 'revolver',
+      ammo: { 
+        bullet: Math.floor((charKey==='fish'?180:120) * ammoBonus), 
+        shell: Math.floor(25 * ammoBonus), 
+        energy: Math.floor(25 * ammoBonus) 
+      },
+      vx: 0, 
+      vy: 0, 
+      char: charKey, 
+      iframe: 0, 
+      angle: 0, 
+      reload: 0,
+      score: 0
+    };
+
+    // Bonus extra perceptible para EYES: recarga ligeramente más rápida
+    if(charKey === 'eyes') {
+      player.__reloadMul = 0.85;
+    } else {
+      player.__reloadMul = 1.0;
+    }
+
+    
+    // Limpiar arrays
+    bullets = []; enemies = []; particles = []; texts = []; props = []; lootChests = []; medkits = []; portal = null;
+    cam = { x:0, y:0, shake:0, offX:0, offY:0 };
+    isLevelTransition = false;
+    
+    // Crear props (paredes y cactus)
+    for(let i = 0; i < 8; i++){
+      const x = 50 + Math.random() * (width - 100);
+      const y = 50 + Math.random() * (height - 100);
+      const w = 30 + Math.random() * 50;
+      const h = 30 + Math.random() * 50;
+      
+      // Verificar que no esté demasiado cerca del centro
+      if(Math.hypot(x - width/2, y - height/2) > 100) {
+        props.push({ 
+          x: x, 
+          y: y, 
+          w: w, 
+          h: h, 
+          type: Math.random() > 0.5 ? 'wall' : 'cactus' 
+        });
+      }
+    }
+
+    wave = 1;
+    startWave();
+    gameState = STATE.PLAY;
+    ui.overlay.style.display = 'none';
+    updateHUD();
+    
+    // Sonido de inicio
+    try { 
+      if(synthPickup && audioCtxInitialized && !isMuted) {
+        synthPickup.triggerAttackRelease(["C4", "E4", "G4"], "8n");
+      }
+    } catch(e){}
+  }
+
+  function spawnEnemy() {
+    const typeR = Math.random();
+    let type = 'maggot', hp = 20 + wave*3, spd = 1.6 + Math.random() * 0.4;
+    let size = 14;
+    
+    if(wave > 1 && typeR > 0.65) { 
+      type = 'scorpion'; 
+      hp = 40 + wave*4; 
+      spd = 2.0 + Math.random() * 0.3;
+      size = 16;
+    }
+    
+    if(wave > 2 && typeR > 0.75) { 
+      type = 'bandit'; 
+      hp = 30 + wave*3; 
+      spd = 1.7 + Math.random() * 0.2;
+      size = 15;
+    }
+
+    // Buscar posición lejos del jugador
+    let ex, ey, d, attempts = 0;
+    do { 
+      ex = 50 + Math.random() * (width - 100); 
+      ey = 50 + Math.random() * (height - 100); 
+      d = Math.hypot(ex - player.x, ey - player.y); 
+      attempts++;
+    } while(d < 250 && attempts < 30);
+    
+    enemies.push({
+      x: ex, 
+      y: ey, 
+      r: size, 
+      hp: hp, 
+      maxHp: hp, 
+      type: type, 
+      spd: spd, 
+      vx: 0, 
+      vy: 0, 
+      hitFlash: 0, 
+      reload: 80 + Math.random() * 80,
+      angle: 0
+    });
+  }
+
+  function update() {
+    // No actualizar si estamos en transición de nivel
+    if (isLevelTransition) return;
+    
+    // 1. Lógica de oleada
+    if(enemiesToSpawn > 0) {
+      waveTimer--;
+      if(waveTimer <= 0) { 
+        spawnEnemy(); 
+        enemiesToSpawn--; 
+        waveTimer = 35 + Math.random() * 20; 
+      }
+      
+      // Actualizar temporizador visual
+      const elapsed = Math.floor((Date.now() - waveStartTime) / 1000);
+      const remaining = Math.max(0, 60 - elapsed);
+      ui.waveTimer.textContent = `${remaining}s`;
+    } else if (enemies.length === 0 && enemiesToSpawn === 0 && !portal) {
+      // Crear portal cuando no hay enemigos y no hay más por spawnear
+      portal = { 
+        x: width/2 + (Math.random()-0.5)*150, 
+        y: height/2 + (Math.random()-0.5)*150, 
+        r: 0, 
+        open: false,
+        pulse: 0 
+      };
+      addFloatingText(portal.x, portal.y, "PORTAL ABIERTO", COLOR.player.crystal, 45, 1.5);
+      try{ 
+        if(synthPickup && audioCtxInitialized && !isMuted) {
+          synthPickup.triggerAttackRelease(["C5", "E5", "G5"], "4n");
+        }
+      } catch(e){}
+    }
+
+    // 2. Movimiento del jugador
+    let mx = 0, my = 0;
+    if (joyL.active) {
+      const dist = Math.hypot(joyL.dx, joyL.dy);
+      if(dist > 5) { 
+        mx = joyL.dx / dist; 
+        my = joyL.dy / dist; 
+        if(!joyR.active) player.angle = Math.atan2(my, mx); 
+      }
+    } else {
+      const touchRecent = (Date.now() - lastTouchAt) < 1500;
+      if(!touchRecent) {
+        mx = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+        my = (keys.down ? 1 : 0) - (keys.up ? 1 : 0);
+        const d = Math.hypot(mx, my);
+        if(d > 0) { mx /= d; my /= d; }
+      }
+    }
+    
+    player.x += mx * player.speed; 
+    player.y += my * player.speed;
+    
+    // Límites de pantalla
+    player.x = Math.max(25, Math.min(width-25, player.x)); 
+    player.y = Math.max(25, Math.min(height-25, player.y));
+    
+    // Colisiones con props
+    [...props, ...lootChests].forEach(p => {
+      if(rectCircleColl(p, player)) {
+        const dx = player.x - (p.x + p.w/2);
+        const dy = player.y - (p.y + p.h/2);
+        const push = 3;
+        
+        if(Math.abs(dx) > Math.abs(dy)) {
+          player.x += Math.sign(dx) * push;
+        } else {
+          player.y += Math.sign(dy) * push;
+        }
+      }
+    });
+
+    // 3. Apuntado y disparo
+    if(player.reload > 0) {
+      player.reload--;
+      
+      // Actualizar indicador de recarga
+      const w = WEAPONS[player.weapon];
+      const reloadTime = 60 * w.rate;
+      const progress = 1 - (player.reload / reloadTime);
+      
+      if(progress > 0) {
+        ui.reloadIndicator.style.display = 'block';
+        ui.reloadFill.style.width = `${progress * 100}%`;
+      } else {
+        ui.reloadIndicator.style.display = 'none';
+      }
+    } else {
+      ui.reloadIndicator.style.display = 'none';
+    }
+    
+    let aimDx = 0, aimDy = 0;
+    const touchRecentAim = (Date.now() - lastTouchAt) < 1500;
+    if (joyR.active) {
+      const dist = Math.hypot(joyR.dx, joyR.dy);
+      if(dist > 15) {
+        player.angle = Math.atan2(joyR.dy, joyR.dx);
+        aimDx = (joyR.dx / dist) * 80; 
+        aimDy = (joyR.dy / dist) * 80;
+        
+        const w = WEAPONS[player.weapon];
+        if((w.auto || joyR.shootTimer === 0) && player.reload <= 0) {
+          shoot(player.angle, w, false);
+          joyR.shootTimer = 8;
+        }
+      }
+    } else if(!touchRecentAim && mouse.active) {
+      const dx = mouse.x - player.x;
+      const dy = mouse.y - player.y;
+      const dist = Math.hypot(dx, dy);
+      if(dist > 5) {
+        player.angle = Math.atan2(dy, dx);
+        aimDx = (dx / dist) * 80;
+        aimDy = (dy / dist) * 80;
+
+        const w = WEAPONS[player.weapon];
+        if(mouse.down && player.reload <= 0) {
+          if(mouseShootTimer <= 0) {
+            shoot(player.angle, w, false);
+            mouseShootTimer = Math.max(2, Math.floor(60 * w.rate));
+          }
+        }
+      }
+    }
+
+    if(mouseShootTimer > 0) mouseShootTimer--;
+    if(joyR.shootTimer > 0) joyR.shootTimer--;
+    
+    // Suavizar movimiento de cámara
+    cam.offX += (aimDx - cam.offX) * 0.08;
+    cam.offY += (aimDy - cam.offY) * 0.08;
+
+    // 4. Actualizar balas
+    for (let i = bullets.length - 1; i >= 0; i--) {
+      let b = bullets[i];
+      b.x += Math.cos(b.a) * b.spd;
+      b.y += Math.sin(b.a) * b.spd;
+      b.life--;
+      
+      // Crear estela de partículas
+      if(Math.random() > 0.6) {
+        particles.push({
+          x: b.x, 
+          y: b.y, 
+          vx: -Math.cos(b.a) * 1.5, 
+          vy: -Math.sin(b.a) * 1.5, 
+          life: 8, 
+          color: b.color, 
+          size: 2,
+          glow: true
+        });
+      }
+      
+      let hit = false;
+      
+      // Colisión con paredes
+      for(let p of props) {
+        if(rectCircleColl(p, {x: b.x, y: b.y, r: b.size || 4})) {
+          hit = true;
+          createExplosion(b.x, b.y, 3, b.color);
+          break;
+        }
+      }
+      
+      if(b.isEnemy) {
+        // Bala enemiga -> Jugador
+        if(!hit && Math.hypot(b.x - player.x, b.y - player.y) < player.r + (b.size || 4)) {
+          hit = true;
+          damagePlayer(b.dmg);
+          createExplosion(b.x, b.y, 4, COLOR.ui.danger);
+        }
+      } else {
+        // Bala jugador -> Cofres
+        for(let k = lootChests.length - 1; k >= 0; k--) {
+          let c = lootChests[k];
+          let cx = c.x + c.w/2;
+          let cy = c.y + c.h/2;
+          
+          if(Math.hypot(b.x - cx, b.y - cy) < 15) {
+            hit = true; 
+            createExplosion(cx, cy, 8, c.type === 'rare' ? COLOR.ui.energy : COLOR.ui.success); 
+            lootChests.splice(k, 1);
+            giveAmmo(cx, cy, c.type === 'rare');
+          }
+        }
+        
+        // Bala jugador -> Enemigos
+        if(!hit) {
+          for (let j = enemies.length - 1; j >= 0; j--) {
+            let e = enemies[j];
+            if (Math.hypot(b.x - e.x, b.y - e.y) < e.r + (b.size || 4)) {
+              e.hp -= b.dmg; 
+              e.vx += Math.cos(b.a) * 5; 
+              e.vy += Math.sin(b.a) * 5; 
+              e.hitFlash = 8;
+              
+              createExplosion(e.x, e.y, 4, COLOR.enemies[e.type]);
+              addFloatingText(e.x, e.y - 15, b.dmg, "#fff", 25);
+              hit = true;
+              
+              if(e.hp <= 0) killEnemy(e, j, false);
+              break;
+            }
+          }
+        }
+      }
+
+      if(hit || b.life <= 0 || b.x < -50 || b.x > width + 50 || b.y < -50 || b.y > height + 50) {
+        bullets.splice(i, 1);
+        if(hit && !b.isEnemy) { 
+          createExplosion(b.x, b.y, 5, b.color); 
+          try { 
+            if(synthHit && !isMuted && canPlaySfx()) {
+              synthHit.triggerAttackRelease("C2", "32n");
+            }
+          } catch(e){} 
+        }
+      }
+    }
+
+    // 5. Actualizar enemigos
+    player.iframe--;
+    enemies.forEach(e => {
+      const dx = player.x - e.x;
+      const dy = player.y - e.y;
+      const dist = Math.hypot(dx, dy);
+      e.angle = Math.atan2(dy, dx);
+      
+      // Comportamiento según tipo
+      if (e.type === 'bandit') {
+        // Comportamiento a distancia
+        if (dist > 200) {
+          // Perseguir
+          e.vx += (dx/dist) * e.spd * 0.08;
+          e.vy += (dy/dist) * e.spd * 0.08;
+        } else if (dist < 120) {
+          // Retroceder
+          e.vx -= (dx/dist) * e.spd * 0.06;
+          e.vy -= (dy/dist) * e.spd * 0.06;
+        }
+        
+        // Disparar
+        e.reload--;
+        if (e.reload <= 0 && dist < 300) {
+          shoot(e.angle, {type:'bullet', dmg:12, speed:7, spread:0.15, count:1, cost:0}, true, e.x, e.y);
+          e.reload = 90 + Math.random() * 60;
+        }
+
+      } else {
+        // Comportamiento cuerpo a cuerpo
+        if(dist > 0) { 
+          e.vx += (dx/dist) * e.spd * 0.12; 
+          e.vy += (dy/dist) * e.spd * 0.12; 
+        }
+      }
+
+      // Aplicar física
+      e.vx *= 0.88;
+      e.vy *= 0.88;
+      e.x += e.vx;
+      e.y += e.vy;
+      
+      if(e.hitFlash > 0) e.hitFlash--;
+      
+      // Daño cuerpo a cuerpo al jugador
+      if(dist < e.r + player.r && player.iframe <= 0) {
+        damagePlayer(e.type === 'scorpion' ? 20 : 15);
+        
+        // Empujar al jugador
+        const push = 10;
+        player.x -= Math.cos(e.angle) * push;
+        player.y -= Math.sin(e.angle) * push;
+      }
+    });
+
+    // 6. Actualizar botiquines
+    for(let i = medkits.length - 1; i >= 0; i--) {
+      let m = medkits[i];
+      if(Math.hypot(player.x - m.x, player.y - m.y) < player.r + 12) {
+        // Recoger botiquín
+        const healAmount = 40;
+        player.hp = Math.min(player.hp + healAmount, player.maxHp);
+        medkits.splice(i, 1);
+        
+        addFloatingText(player.x, player.y - 25, `+${healAmount} HP`, COLOR.ui.success, 45);
+        updateHUD();
+        
+        // Efecto visual de curación
+        for(let j = 0; j < 12; j++) {
+          const angle = (j / 12) * Math.PI * 2;
+          particles.push({
+            x: player.x,
+            y: player.y,
+            vx: Math.cos(angle) * 3,
+            vy: Math.sin(angle) * 3,
+            life: 25,
+            color: COLOR.ui.success,
+            size: 3,
+            glow: true
+          });
+        }
+        
+        try { 
+          if(synthHeal && !isMuted) {
+            synthHeal.triggerAttackRelease(["C5", "E5"], "8n");
+          }
+        } catch(e){}
+      }
+    }
+
+    // 7. Actualizar partículas y textos
+    particles = particles.filter(p => { 
+      p.x += p.vx; 
+      p.y += p.vy; 
+      p.life--; 
+      p.vx *= 0.98;
+      p.vy *= 0.98;
+      return p.life > 0; 
+    });
+    
+    texts = texts.filter(t => { 
+      t.y -= 1.2 * t.speed; 
+      t.life--; 
+      return t.life > 0; 
+    });
+    
+    // 8. Actualizar portal
+    if(portal && !isLevelTransition) {
+      if(portal.r < 35) portal.r += 0.6;
+      portal.open = portal.r >= 35;
+      portal.pulse = (portal.pulse + 0.1) % (Math.PI * 2);
+      
+      if(portal.open && Math.hypot(player.x - portal.x, player.y - portal.y) < 35) {
+        levelComplete();
+      }
+    }
+    
+    // 9. Reducir vibración de cámara
+    if(cam.shake > 0) { 
+      cam.shake *= 0.85; 
+      if(cam.shake < 0.5) cam.shake = 0; 
+    }
+  }
+
+  function damagePlayer(amount) {
+    if(player.iframe <= 0) {
+      player.hp -= amount; 
+      player.iframe = 25; 
+      cam.shake = 18;
+      
+      // Efecto visual de daño
+      document.body.classList.add('hit-flash');
+      setTimeout(() => {
+        document.body.classList.remove('hit-flash');
+      }, 300);
+      
+      // Partículas de daño
+      for(let i = 0; i < 8; i++) {
+        const angle = (i / 8) * Math.PI * 2;
+        particles.push({
+          x: player.x,
+          y: player.y,
+          vx: Math.cos(angle) * 4,
+          vy: Math.sin(angle) * 4,
+          life: 15,
+          color: COLOR.ui.danger,
+          size: 4,
+          glow: true
+        });
+      }
+      
+      updateHUD();
+      
+      try { 
+        if(synthExp && !isMuted && canPlaySfx()) {
+          synthExp.triggerAttackRelease(amount > 20 ? "16n" : "32n");
+        }
+      } catch(e){}
+      
+      if(player.hp <= 0) gameOver();
+    }
+  }
+
+  function shoot(angle, w, isEnemy, sourceX, sourceY) {
+    if(!isEnemy) {
+      // Disparo del jugador
+      if(player.ammo[w.type] >= w.cost) {
+        player.ammo[w.type] -= w.cost; 
+        player.reload = 60 * w.rate * (player.__reloadMul || 1); 
+        cam.shake = 4 + (w.dmg/6);
+        
+        // Efecto de retroceso
+        player.x -= Math.cos(angle) * 1.5;
+        player.y -= Math.sin(angle) * 1.5;
+        
+        // Sonido según tipo de arma
+        try {
+          const notes = {
+            'bullet': ["C3", "E3"],
+            'shell': ["C2", "G2", "C3"],
+            'energy': ["G4", "C5", "E5"]
+          };
+          if(synthShoot && !isMuted && canPlaySfx()) {
+            synthShoot.triggerAttackRelease(notes[w.type] || ["C3", "E3"], "32n");
+          }
+        } catch(e) {}
+        
+        updateHUD();
+        
+        // Fogonazo
+        createExplosion(
+          player.x + Math.cos(angle) * 18,
+          player.y + Math.sin(angle) * 18,
+          w.type === 'shell' ? 6 : 3,
+          COLOR.weapons[w.type]
+        );
+        
+        // Crear balas
+        for(let i = 0; i < w.count; i++) {
+          const spread = (Math.random() - 0.5) * w.spread;
+          bullets.push({
+            x: player.x + Math.cos(angle) * 18,
+            y: player.y + Math.sin(angle) * 18,
+            vx: 0,
+            vy: 0,
+            a: angle + spread,
+            spd: w.speed,
+            dmg: w.dmg,
+            life: 70,
+            color: COLOR.weapons[w.type],
+            isEnemy: false,
+            size: w.type === 'energy' ? 8 : 5
+          });
+        }
+      } else {
+        meleeAttack(angle);
+      }
+    } else {
+      // Disparo enemigo
+      try {
+        if(synthEnemyShoot && !isMuted && canPlaySfx()) {
+          synthEnemyShoot.triggerAttackRelease(["G2", "D3"], "32n");
+        }
+      } catch(e) {}
+      
+      createExplosion(sourceX, sourceY, 3, COLOR.ui.danger);
+      
+      bullets.push({
+        x: sourceX,
+        y: sourceY,
+        vx: 0,
+        vy: 0,
+        a: angle,
+        spd: w.speed,
+        dmg: w.dmg,
+        life: 80,
+        color: COLOR.ui.danger,
+        isEnemy: true,
+        size: 6
+      });
+    }
+  }
+
+  function meleeAttack(angle) {
+    player.reload = 40; 
+    cam.shake = 12;
+    
+    try { 
+      if(synthMelee && !isMuted) {
+        synthMelee.triggerAttackRelease("8n");
+      }
+    } catch(e){}
+    
+    const bashX = player.x + Math.cos(angle) * 28;
+    const bashY = player.y + Math.sin(angle) * 28;
+    
+    // Efecto visual de ataque cuerpo a cuerpo
+    createExplosion(bashX, bashY, 12, '#ffffff');
+    
+    // Crear arco de ataque
+    for(let i = -3; i <= 3; i++) {
+      const spread = i * 0.2;
+      particles.push({
+        x: bashX,
+        y: bashY,
+        vx: Math.cos(angle + spread) * 8,
+        vy: Math.sin(angle + spread) * 8,
+        life: 15,
+        color: '#ffffff',
+        size: 4,
+        glow: true
+      });
+    }
+    
+    addFloatingText(player.x, player.y - 30, "¡GOLPE!", "#fff", 35);
+    
+    // Daño a enemigos
+    for (let j = enemies.length - 1; j >= 0; j--) {
+      let e = enemies[j];
+      let d = Math.hypot(bashX - e.x, bashY - e.y);
+      if (d < e.r + 25) {
+        e.hp -= 25; 
+        e.vx += Math.cos(angle) * 12; 
+        e.vy += Math.sin(angle) * 12;
+        e.hitFlash = 10;
+        createExplosion(e.x, e.y, 8, '#ffffff');
+        
+        if(e.hp <= 0) killEnemy(e, j, true);
+      }
+    }
+    
+    // Romper cofres
+    for(let k = lootChests.length - 1; k >= 0; k--) {
+      let c = lootChests[k];
+      let cx = c.x + c.w/2;
+      let cy = c.y + c.h/2;
+      if (Math.hypot(bashX - cx, bashY - cy) < 35) {
+        createExplosion(cx, cy, 10, c.type === 'rare' ? COLOR.ui.energy : COLOR.ui.success); 
+        lootChests.splice(k, 1);
+        giveAmmo(cx, cy, c.type === 'rare');
+      }
+    }
+  }
+
+  function giveAmmo(x, y, isRare) {
+    const w = WEAPONS[player.weapon];
+    let amount = 0;
+    let color = COLOR.ui.success;
+    
+    if(isRare) {
+      amount = w.type === 'shell' ? 12 : (w.type === 'energy' ? 15 : 30);
+      color = COLOR.ui.energy;
+      addFloatingText(x, y + 15, "¡RARO!", color, 40);
+    } else {
+      amount = w.type === 'shell' ? 6 : (w.type === 'energy' ? 8 : 20);
+    }
+    
+    player.ammo[w.type] += amount;
+    
+    addFloatingText(x, y - 10, `+${amount} ${w.type.toUpperCase()}`, color, 35);
+    
+    // Sonido de pickup
+    try { 
+      if(synthPickup && audioCtxInitialized && !isMuted) {
+        synthPickup.triggerAttackRelease(isRare ? ["E5", "G5"] : ["C4", "E4"], "16n");
+      }
+    } catch(e){}
+    
+    updateHUD();
+  }
+
+  function killEnemy(e, index, meleeKill) {
+    player.score += 100;
+    player.xp += 15;
+    
+    enemies.splice(index, 1); 
+    createExplosion(e.x, e.y, 12, '#ffffff'); 
+    cam.shake += 8;
+    
+    // Comprobar subida de nivel
+    if(player.xp >= player.nextXp) { 
+      player.xp = 0; 
+      player.nextXp = Math.floor(player.nextXp * 1.25); 
+      player.lvl++; 
+      
+      // Mejoras por nivel
+      player.maxHp += 20;
+      player.hp = Math.min(player.maxHp, player.hp + 30);
+      player.speed += 0.1;
+      
+      addFloatingText(player.x, player.y, `NIVEL ${player.lvl}!`, COLOR.player.crystal, 60, 1.5);
+      
+      try { 
+        if(synthLevelUp && !isMuted) {
+          synthLevelUp.triggerAttackRelease(["C4", "E4", "G4", "C5"], "4n");
+        }
+      } catch(e){}
+    }
+    
+    giveAmmo(e.x, e.y, meleeKill || Math.random() < 0.2);
+    
+    // 10% de probabilidad de botiquín
+    if(Math.random() < 0.1) {
+      medkits.push({ x: e.x, y: e.y });
+      addFloatingText(e.x, e.y - 35, "BOTIQUÍN", COLOR.ui.success, 50);
+    }
+    
+    updateHUD();
+  }
+
+  function levelComplete() {
+    if (isLevelTransition) return;
+
+    isLevelTransition = true;
+    
+    // Limpiar portal y otros elementos
+    portal = null;
+    
+    // Incrementar oleada
+    wave++; 
+    
+    // Posicionar jugador en centro
+    player.x = width/2; 
+    player.y = height/2; 
+    
+    // Limpiar elementos del juego
+    bullets = []; 
+    medkits = [];
+    texts = []; // Limpiar todos los textos
+    
+    // Ocultar contador de enemigos
+    ui.enemiesCount.style.display = 'none';
+    
+    // Premio cada 2 oleadas
+    if(wave % 2 === 0) { 
+      const keys = Object.keys(WEAPONS);
+      const oldWeapon = player.weapon;
+      
+      // Seleccionar nueva arma (evitar repetir la misma)
+      do {
+        player.weapon = keys[Math.floor(Math.random() * keys.length)];
+      } while(player.weapon === oldWeapon && keys.length > 1);
+      
+      // Mostrar mensaje de nueva arma
+      setTimeout(() => {
+        addFloatingText(player.x, player.y - 40, `¡${WEAPONS[player.weapon].name}!`, COLOR.ui.primary, 60);
+      }, 500);
+      
+      // Dar munición extra para el nuevo arma
+      const w = WEAPONS[player.weapon];
+      player.ammo[w.type] += w.type === 'shell' ? 15 : (w.type === 'energy' ? 20 : 50);
+    }
+    
+    // Mostrar mensaje de nivel completado
+    addFloatingText(width/2, height/2 - 30, `¡ZONA ${wave-1} COMPLETADA!`, COLOR.ui.success, 60, 1);
+    
+    // Iniciar siguiente oleada después de un breve delay
+    setTimeout(() => {
+      startWave(); 
+      updateHUD();
+    }, 1500);
+  }
+
+  function gameOver() {
+    gameState = STATE.GAMEOVER;
+    ui.content.innerHTML = `
+      <h1 style="color:${COLOR.ui.danger}">DERROTA</h1>
+      <div class="subtitle">Zona ${wave} - Puntuación: ${player.score}</div>
+      <div style="margin:20px 0; color:#aaa; font-size:18px;">
+        <div>Enemigos eliminados: ${player.score/100}</div>
+        <div>Nivel alcanzado: ${player.lvl}</div>
+      </div>
+      <button class="btn-main" onclick="window.retryGame()">REINTENTAR</button>
+    `;
+    ui.overlay.style.display = 'flex';
+    
+    try { 
+      if(synthExp && !isMuted) {
+        synthExp.triggerAttackRelease("C1", "2n");
+      }
+    } catch(e){}
+  }
+
+  /* ===== RENDERIZADO MEJORADO ===== */
+  function draw() {
+    // Fondo con gradiente radial CRT
+    const gradient = ctx.createRadialGradient(width/2, height/2, 0, width/2, height/2, Math.max(width, height)/2);
+    gradient.addColorStop(0, '#0f0a06');
+    gradient.addColorStop(0.5, '#0b0704');
+    gradient.addColorStop(1, '#050303');
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, width, height);
+    
+    // Aplicar efectos de cámara
+    ctx.save();
+    let shakeX = (Math.random() - 0.5) * cam.shake;
+    let shakeY = (Math.random() - 0.5) * cam.shake;
+    ctx.translate(shakeX - cam.offX/2, shakeY - cam.offY/2);
+    
+    // 1. Dibujar props (paredes y cactus)
+    props.forEach(p => {
+      // Sombra
+      ctx.shadowColor = 'rgba(0,0,0,0.8)';
+      ctx.shadowBlur = 12;
+      ctx.shadowOffsetX = 5;
+      ctx.shadowOffsetY = 5;
+      
+      ctx.fillStyle = p.type === 'wall' ? '#3d2819' : '#1e3a1a';
+      ctx.fillRect(p.x, p.y, p.w, p.h);
+      
+      ctx.shadowBlur = 0;
+      ctx.shadowOffsetX = 0;
+      ctx.shadowOffsetY = 0;
+      
+      // Textura
+      ctx.fillStyle = p.type === 'wall' ? '#5a3c29' : '#2d5a23';
+      ctx.fillRect(p.x + 3, p.y + 3, p.w - 6, p.h - 6);
+      
+      // Detalles pixelados
+      ctx.fillStyle = p.type === 'wall' ? 'rgba(90, 60, 40, 0.3)' : 'rgba(45, 90, 35, 0.3)';
+      if(p.type === 'wall') {
+        for(let i = 0; i < 4; i++) {
+          ctx.fillRect(p.x + 5 + i * 10, p.y + 5, 4, p.h - 10);
+        }
+      } else {
+        // Cactus - detalles
+        ctx.fillRect(p.x + p.w/2 - 2, p.y + 8, 4, p.h - 16);
+      }
+    });
+    
+    // 2. Dibujar cofres
+    lootChests.forEach(c => {
+      const cx = c.x + c.w/2;
+      const cy = c.y + c.h/2;
+      
+      // Brillo
+      ctx.shadowBlur = 15;
+      ctx.shadowColor = c.type === 'rare' ? COLOR.ui.energy : COLOR.ui.success;
+      
+      // Cuerpo del cofre
+      ctx.fillStyle = c.type === 'rare' ? '#4a3c8c' : '#3e8948';
+      ctx.fillRect(c.x, c.y, c.w, c.h);
+      
+      ctx.shadowBlur = 0;
+      
+      // Tapa
+      ctx.fillStyle = c.type === 'rare' ? '#5d4ca3' : '#4ca35d';
+      ctx.fillRect(c.x, c.y, c.w, 8);
+      
+      // Cerradura
+      ctx.fillStyle = '#e3b758';
+      ctx.fillRect(cx - 3, cy - 2, 6, 4);
+      
+      // Brillo interior
+      if(c.type === 'rare') {
+        ctx.globalAlpha = 0.3;
+        ctx.fillStyle = COLOR.ui.energy;
+        ctx.fillRect(c.x + 4, c.y + 4, c.w - 8, c.h - 8);
+        ctx.globalAlpha = 1;
+      }
+    });
+    
+    // 3. Dibujar botiquines
+    medkits.forEach(m => {
+      ctx.save();
+      ctx.translate(m.x, m.y);
+      
+      // Brillo pulsante
+      ctx.shadowBlur = 10 + Math.sin(Date.now() * 0.003) * 5;
+      ctx.shadowColor = COLOR.ui.success;
+      
+      // Cruz
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(-8, -2, 16, 4);
+      ctx.fillRect(-2, -8, 4, 16);
+      
+      ctx.shadowBlur = 0;
+      
+      // Centro rojo
+      ctx.fillStyle = COLOR.ui.danger;
+      ctx.fillRect(-4, -1, 8, 2);
+      ctx.fillRect(-1, -4, 2, 8);
+      
+      ctx.restore();
+    });
+    
+    // 4. Dibujar portal
+    if(portal) {
+      const pulse = Math.sin(portal.pulse) * 5;
+      // Evitar radios negativos cuando el portal está naciendo (r todavía pequeño)
+      const outerR = Math.max(0.1, portal.r + pulse);
+      const gradR  = Math.max(0.1, portal.r);
+      const coreR  = Math.max(0.1, portal.r - 5);
+      const orbitR = Math.max(0, portal.r - 8);
+      
+      // Anillo exterior
+      ctx.beginPath();
+      ctx.arc(portal.x, portal.y, outerR, 0, Math.PI * 2);
+      ctx.strokeStyle = COLOR.player.crystal;
+      ctx.lineWidth = 4;
+      ctx.stroke();
+      
+      // Núcleo
+      const gradient = ctx.createRadialGradient(
+        portal.x, portal.y, 0,
+        portal.x, portal.y, gradR
+      );
+      gradient.addColorStop(0, 'rgba(183, 148, 246, 0.9)');
+      gradient.addColorStop(1, 'rgba(140, 82, 255, 0.3)');
+      
+      ctx.beginPath();
+      ctx.arc(portal.x, portal.y, coreR, 0, Math.PI * 2);
+      ctx.fillStyle = gradient;
+      ctx.fill();
+      
+      // Partículas orbitando
+      for(let i = 0; i < 8; i++) {
+        const angle = Date.now() * 0.001 + (i / 8) * Math.PI * 2;
+        const px = portal.x + Math.cos(angle) * orbitR;
+        const py = portal.y + Math.sin(angle) * orbitR;
+        
+        ctx.beginPath();
+        ctx.arc(px, py, 3, 0, Math.PI * 2);
+        ctx.fillStyle = '#ffffff';
+        ctx.fill();
+      }
+    }
+    
+    // 5. Dibujar enemigos
+    enemies.forEach(e => {
+      ctx.save();
+      ctx.translate(e.x, e.y);
+      
+      // Sombra
+      ctx.fillStyle = 'rgba(0,0,0,0.4)';
+      ctx.beginPath();
+      ctx.ellipse(0, e.r/2 + 3, e.r, e.r/2, 0, 0, Math.PI * 2);
+      ctx.fill();
+      
+      // Cuerpo con efecto de hit flash
+      if (e.hitFlash > 0) {
+        ctx.fillStyle = '#ffffff';
+      } else {
+        ctx.fillStyle = COLOR.enemies[e.type];
+      }
+      
+      // Estilo según tipo
+      if(e.type === 'bandit') {
+        // Bandit - forma cuadrada con detalles
+        ctx.fillRect(-e.r, -e.r, e.r * 2, e.r * 2);
+        
+        // Detalles
+        ctx.fillStyle = '#5d3f2e';
+        ctx.fillRect(-e.r, -e.r + 4, e.r * 2, 4); // Cinturón
+        
+        ctx.fillStyle = '#333';
+        ctx.fillRect(-e.r, -e.r, e.r * 2, 3); // Visera
+        
+        // Ojos rojos
+        ctx.fillStyle = COLOR.ui.danger;
+        ctx.fillRect(-5, -3, 3, 3);
+        ctx.fillRect(2, -3, 3, 3);
+        
+      } else {
+        // Maggot y Scorpion - forma circular
+        ctx.beginPath();
+        ctx.arc(0, 0, e.r, 0, Math.PI * 2);
+        ctx.fill();
+        
+        // Ojos
+        ctx.fillStyle = '#000';
+        ctx.fillRect(-4, -3, 2, 4);
+        ctx.fillRect(2, -3, 2, 4);
+        
+        // Scorpion tiene pinzas
+        if(e.type === 'scorpion') {
+          ctx.fillStyle = COLOR.enemies.scorpion;
+          ctx.fillRect(-e.r - 5, -3, 5, 6);
+          ctx.fillRect(e.r, -3, 5, 6);
+        }
+      }
+      
+      // Barra de vida
+      if(e.hp < e.maxHp) {
+        ctx.fillStyle = '#22110c';
+        ctx.fillRect(-e.r, -e.r - 10, e.r * 2, 5);
+        ctx.fillStyle = COLOR.ui.danger;
+        ctx.fillRect(-e.r, -e.r - 10, (e.r * 2) * (e.hp / e.maxHp), 5);
+      }
+      
+      ctx.restore();
+    });
+    
+    // 6. Dibujar jugador
+    if(player.hp > 0 && gameState !== STATE.MENU) {
+      ctx.save();
+      ctx.translate(player.x, player.y);
+      
+      // Arma
+      const w = WEAPONS[player.weapon];
+      const hasAmmo = player.ammo[w.type] >= w.cost;
+      
+      // Indicador de recarga alrededor del jugador
+      if(player.reload > 0) {
+        const reloadTime = 60 * w.rate;
+        const progress = 1 - (player.reload / reloadTime);
+        
+        ctx.strokeStyle = COLOR.ui.highlight;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        const startAngle = -Math.PI/2;
+        const endAngle = startAngle + (2 * Math.PI * progress);
+        ctx.arc(0, 0, player.r + 8, startAngle, endAngle);
+        ctx.stroke();
+      }
+      
+      // Dibujar arma
+      ctx.rotate(player.angle);
+      ctx.fillStyle = hasAmmo ? '#777' : COLOR.ui.danger;
+      ctx.fillRect(0, -2, 24, 4);
+      ctx.rotate(-player.angle);
+      
+      // Cuerpo del jugador
+      const charColor = CHARACTERS[player.char] ? CHARACTERS[player.char].color : COLOR.ui.primary;
+      
+      // Brillo pulsante si tiene iframes
+      if(player.iframe > 0 && Math.floor(Date.now()/80)%2===0) {
+        ctx.fillStyle = '#ffffff';
+        ctx.shadowBlur = 20;
+        ctx.shadowColor = '#ffffff';
+      } else {
+        ctx.fillStyle = charColor;
+        ctx.shadowBlur = 15;
+        ctx.shadowColor = charColor;
+      }
+      
+      // Forma del personaje
+      ctx.beginPath();
+      if(player.char === 'crystal') {
+        // Crystal - forma hexagonal
+        for(let i = 0; i < 6; i++) {
+          const angle = (i / 6) * Math.PI * 2;
+          const x = Math.cos(angle) * player.r;
+          const y = Math.sin(angle) * player.r;
+          ctx.lineTo(x, y);
+        }
+      } else {
+        // Fish y Eyes - forma circular
+        ctx.arc(0, 0, player.r, 0, Math.PI * 2);
+      }
+      ctx.closePath();
+      ctx.fill();
+      
+      ctx.shadowBlur = 0;
+      
+      // Contorno
+      ctx.strokeStyle = '#000';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      
+      // Ojos del jugador
+      ctx.fillStyle = '#000';
+      ctx.fillRect(-3, -2, 2, 4);
+      ctx.fillRect(1, -2, 2, 4);
+      
+      ctx.restore();
+    }
+    
+    // 7. Dibujar balas con efecto de brillo
+    ctx.shadowBlur = 0;
+    bullets.forEach(b => {
+      // Brillo intenso
+      ctx.shadowBlur = b.isEnemy ? 25 : 30;
+      ctx.shadowColor = b.color;
+      ctx.fillStyle = b.color;
+      
+      // Tamaño dinámico para armas especiales
+      const size = b.size || 5;
+      
+      // Balas de energía son hexágonos
+      if(b.color === COLOR.weapons.energy) {
+        ctx.beginPath();
+        for(let i = 0; i < 6; i++) {
+          const angle = (i / 6) * Math.PI * 2;
+          const x = b.x + Math.cos(angle) * size;
+          const y = b.y + Math.sin(angle) * size;
+          ctx.lineTo(x, y);
+        }
+        ctx.closePath();
+        ctx.fill();
+      } else {
+        // Balas normales son círculos
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, size, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    });
+    ctx.shadowBlur = 0;
+    
+    // 8. Dibujar partículas
+    particles.forEach(p => {
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      
+      // Brillo para partículas especiales
+      if(p.glow) {
+        ctx.shadowBlur = 8;
+        ctx.shadowColor = p.color;
+      }
+      
+      ctx.globalAlpha = p.life / 25;
+      ctx.fillStyle = p.color;
+      
+      // Efecto de parpadeo CRT aleatorio
+      if(Math.random() > 0.85) {
+        ctx.fillStyle = '#ffffff';
+      }
+      
+      ctx.fillRect(-p.size/2, -p.size/2, p.size, p.size);
+      ctx.restore();
+    });
+    ctx.globalAlpha = 1.0;
+    
+    // 9. Dibujar textos flotantes
+    ctx.font = 'bold 22px "VT323"';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    
+    texts.forEach(t => {
+      // Sombra múltiple para efecto CRT
+      ctx.fillStyle = '#000';
+      ctx.lineWidth = 3;
+      
+      // Sombra en múltiples direcciones
+      for(let offset = 1; offset <= 3; offset++) {
+        ctx.fillText(t.text, t.x - offset, t.y - offset);
+        ctx.fillText(t.text, t.x + offset, t.y - offset);
+        ctx.fillText(t.text, t.x - offset, t.y + offset);
+        ctx.fillText(t.text, t.x + offset, t.y + offset);
+      }
+      
+      // Texto principal
+      ctx.fillStyle = t.color;
+      ctx.fillText(t.text, t.x, t.y);
+    });
+    
+    // 10. Dibujar retícula de apuntado
+    if(joyR.active && gameState === STATE.PLAY) {
+      const aimLength = 120;
+      const aimX = player.x + Math.cos(player.angle) * aimLength;
+      const aimY = player.y + Math.sin(player.angle) * aimLength;
+      
+      // Línea de apuntado
+      ctx.strokeStyle = player.ammo[WEAPONS[player.weapon].type] > 0 ? COLOR.ui.primary : COLOR.ui.danger;
+      ctx.lineWidth = 2;
+      ctx.setLineDash([5, 5]);
+      ctx.beginPath();
+      ctx.moveTo(player.x, player.y);
+      ctx.lineTo(aimX, aimY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      
+      // Cruz de puntería
+      ctx.strokeStyle = player.ammo[WEAPONS[player.weapon].type] > 0 ? COLOR.ui.primary : COLOR.ui.danger;
+      ctx.lineWidth = 2;
+      
+      ctx.beginPath();
+      ctx.moveTo(aimX - 8, aimY);
+      ctx.lineTo(aimX + 8, aimY);
+      ctx.moveTo(aimX, aimY - 8);
+      ctx.lineTo(aimX, aimY + 8);
+      ctx.stroke();
+    }
+    
+    // 11. Aplicar viñeteado CRT
+    const vignette = ctx.createRadialGradient(
+      width/2, height/2, width * 0.4,
+      width/2, height/2, width * 0.7
+    );
+    vignette.addColorStop(0, 'rgba(0,0,0,0)');
+    vignette.addColorStop(1, 'rgba(0,0,0,0.6)');
+    
+    ctx.fillStyle = vignette;
+    ctx.fillRect(0, 0, width, height);
+    
+    ctx.restore();
+  }
+
+  /* ===== FUNCIONES AUXILIARES ===== */
+  function rectCircleColl(rect, circle) {
+    let dx = Math.abs(circle.x - (rect.x + rect.w/2));
+    let dy = Math.abs(circle.y - (rect.y + rect.h/2));
+    
+    if (dx > (rect.w/2 + circle.r) || dy > (rect.h/2 + circle.r)) return false;
+    if (dx <= (rect.w/2) || dy <= (rect.h/2)) return true;
+    
+    const cornerDist = Math.pow(dx - rect.w/2, 2) + Math.pow(dy - rect.h/2, 2);
+    return cornerDist <= Math.pow(circle.r, 2);
+  }
+  
+  function createExplosion(x, y, count, color) {
+    if(particles.length > 1200) particles.splice(0, particles.length - 1200);
+
+    for(let i = 0; i < count; i++) {
+      const angle = Math.random() * Math.PI * 2;
+      const speed = 2 + Math.random() * 6;
+      particles.push({
+        x: x,
+        y: y,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        life: 12 + Math.random() * 8,
+        color: color,
+        size: 3 + Math.random() * 4,
+        glow: true
+      });
+    }
+    
+    // Partículas centrales brillantes
+    for(let i = 0; i < 3; i++) {
+      particles.push({
+        x: x,
+        y: y,
+        vx: 0,
+        vy: 0,
+        life: 18,
+        color: '#ffffff',
+        size: 5 + Math.random() * 4,
+        glow: true
+      });
+    }
+  }
+  
+  function addFloatingText(x, y, text, color, life = 40, speed = 1) {
+    if(texts.length > 200) texts.splice(0, texts.length - 200);
+
+    texts.push({
+      x: x,
+      y: y,
+      text: text,
+      color: color,
+      life: life,
+      speed: speed
+    });
+  }
+  
+  function updateHUD() {
+    // HP
+    const hpPercent = (player.hp/player.maxHp) * 100;
+    ui.hpText.innerText = `${Math.floor(player.hp)}/${player.maxHp}`;
+    ui.hpBar.style.width = `${hpPercent}%`;
+    
+    // Color de barra de HP según porcentaje
+    if(hpPercent < 25) {
+      ui.hpBar.style.background = 'linear-gradient(90deg, #ff4444, #ff0000)';
+    } else if(hpPercent < 50) {
+      ui.hpBar.style.background = 'linear-gradient(90deg, #ff9900, #ff5500)';
+    } else {
+      ui.hpBar.style.background = 'linear-gradient(90deg, #42b883, #2d8b5c)';
+    }
+    
+    // XP
+    const xpPercent = (player.xp/player.nextXp) * 100;
+    ui.xpBar.style.width = `${xpPercent}%`;
+    ui.lvlText.innerText = player.lvl;
+    
+    // Enemigos
+    const totalEnemies = enemies.length + enemiesToSpawn;
+    ui.enemiesText.innerText = totalEnemies;
+    
+    // Color según cantidad de enemigos
+    if(totalEnemies > 10) {
+      ui.enemiesText.style.color = COLOR.ui.danger;
+      ui.enemiesText.style.textShadow = `0 0 8px ${COLOR.ui.danger}`;
+    } else if(totalEnemies > 5) {
+      ui.enemiesText.style.color = COLOR.ui.highlight;
+      ui.enemiesText.style.textShadow = `0 0 5px ${COLOR.ui.highlight}`;
+    } else {
+      ui.enemiesText.style.color = COLOR.ui.success;
+      ui.enemiesText.style.textShadow = `0 0 3px ${COLOR.ui.success}`;
+    }
+    
+    // Munición
+    const w = WEAPONS[player.weapon];
+    const ac = player.ammo[w.type];
+    
+    if(ac <= 0) {
+      ui.ammoText.innerText = `¡SIN ${w.type.toUpperCase()}!`;
+      ui.ammoText.style.color = COLOR.ui.danger;
+      ui.ammoText.style.textShadow = `0 0 8px ${COLOR.ui.danger}`;
+    } else if(ac <= 5) {
+      ui.ammoText.innerText = `${w.type.toUpperCase()}: ${ac} ¡POCA!`;
+      ui.ammoText.style.color = COLOR.ui.highlight;
+      ui.ammoText.style.textShadow = `0 0 6px ${COLOR.ui.highlight}`;
+    } else {
+      ui.ammoText.innerText = `${w.type.toUpperCase()}: ${ac}`;
+      ui.ammoText.style.color = COLOR.ui.success;
+      ui.ammoText.style.textShadow = `0 0 4px ${COLOR.ui.success}`;
+    }
+    
+    // Arma actual
+    ui.weapon.innerText = w.name;
+    ui.weapon.style.borderColor = COLOR.weapons[w.type];
+  }
+
+  /* ===== GAME LOOP FIXED ===== */
+  let lastTime = 0;
+  let accumulator = 0;
+  const step = 1/60;
+
+  function gameLoop(timestamp) {
+    if (!lastTime) lastTime = timestamp;
+    let frameTime = (timestamp - lastTime) / 1000;
+    if (frameTime > 0.25) frameTime = 0.25; 
+    lastTime = timestamp;
+
+    accumulator += frameTime;
+    
+    while (accumulator >= step) {
+      if(gameState === STATE.PLAY) update();
+      accumulator -= step;
+    }
+    
+    draw();
+    requestAnimationFrame(gameLoop);
+  }
+  requestAnimationFrame(gameLoop);
+
+  /* ===== MENÚ Y INPUT ===== */
+  function showCharSelect() {
+    ui.content.innerHTML = `
+      <h1>MUTANT<br>THRONE</h1>
+      <div class="subtitle">WASTELAND EDITION</div>
+      <div class="credits">DESARROLLADO POR JAVI L.</div>
+      <div class="char-select-container">
+        <div class="btn-char" data-char="fish">
+          <h3>🐟 FISH</h3>
+          <small>${CHARACTERS.fish.desc}</small>
+        </div>
+        <div class="btn-char" data-char="crystal">
+          <h3>💎 CRYSTAL</h3>
+          <small>${CHARACTERS.crystal.desc}</small>
+        </div>
+        <div class="btn-char" data-char="eyes">
+          <h3>👁️ EYES</h3>
+          <small>${CHARACTERS.eyes.desc}</small>
+        </div>
+      </div>
+      <button class="btn-main" id="start-btn">INICIAR</button>
+    `;
+    ui.overlay.style.display = 'flex';
+    
+    let selectedChar = 'fish';
+    const charButtons = document.querySelectorAll('.btn-char');
+    
+    charButtons.forEach(btn => {
+      btn.addEventListener('click', () => {
+        charButtons.forEach(b => b.classList.remove('selected'));
+        btn.classList.add('selected');
+        selectedChar = btn.getAttribute('data-char');
+      });
+      
+      btn.addEventListener('touchstart', (e) => {
+        e.stopPropagation();
+        e.preventDefault();
+        charButtons.forEach(b => b.classList.remove('selected'));
+        btn.classList.add('selected');
+        selectedChar = btn.getAttribute('data-char');
+      }, {passive: false});
+    });
+    
+    // Seleccionar primer personaje por defecto
+    charButtons[0].classList.add('selected');
+    
+    document.getElementById('start-btn').addEventListener('click', () => {
+      initAudio();
+      initGame(selectedChar);
+    });
+    
+    document.getElementById('start-btn').addEventListener('touchstart', (e) => {
+      e.stopPropagation();
+      e.preventDefault();
+      initAudio();
+      initGame(selectedChar);
+    }, {passive: false});
+  }
+
+  /* ===== MANEJO DE TOUCH FIXED ===== */
+  function handleTouch(e, type) {
+    lastTouchAt = Date.now();
+    if (e.target.closest('.btn-char') || e.target.closest('.btn-main') || e.target.tagName === 'BUTTON') {
+      return;
+    }
+    
+    e.preventDefault();
+    const touches = e.changedTouches;
+    const isLandscape = window.innerWidth > window.innerHeight;
+
+    for(let i = 0; i < touches.length; i++) {
+      const t = touches[i];
+      const tx = t.clientX;
+      const ty = t.clientY;
+      const identifier = t.identifier;
+      
+      let joy = null;
+      if (joyL.active && joyL.id === identifier) joy = joyL;
+      else if (joyR.active && joyR.id === identifier) joy = joyR;
+
+      if (type === 'start' && !joy) {
+        // Determinar zona según orientación
+        let isLeft = false;
+        if(isLandscape) {
+          isLeft = tx < width * 0.4;
+        } else {
+          isLeft = tx < width / 2;
+        }
+        
+        joy = isLeft ? joyL : joyR;
+        
+        if(!joy.active) {
+          joy.id = identifier;
+          joy.active = true;
+          joy.originX = tx;
+          joy.originY = ty;
+          joy.dx = 0;
+          joy.dy = 0;
+          
+          const stick = joy === joyL ? ui.stickL : ui.stickR;
+          const zone = joy === joyL ? ui.zoneL : ui.zoneR;
+          
+          // Posicionar zona táctil
+          zone.style.left = `${tx - 75}px`;
+          zone.style.top = `${ty - 75}px`;
+          stick.style.display = 'block';
+          stick.style.transform = 'translate(-50%, -50%)';
+        }
+      } else if (type === 'move' && joy && joy.active) {
+        const dx = tx - joy.originX;
+        const dy = ty - joy.originY;
+        const dist = Math.hypot(dx, dy);
+        const max = 50;
+        
+        if(dist > max) {
+          joy.dx = (dx / dist) * max;
+          joy.dy = (dy / dist) * max;
+        } else {
+          joy.dx = dx;
+          joy.dy = dy;
+        }
+        
+        const stick = joy === joyL ? ui.stickL : ui.stickR;
+        stick.style.transform = `translate(calc(-50% + ${joy.dx}px), calc(-50% + ${joy.dy}px))`;
+      } else if (type === 'end' && joy && joy.active) {
+        joy.active = false;
+        joy.dx = 0;
+        joy.dy = 0;
+        joy.id = null;
+        
+        const stick = joy === joyL ? ui.stickL : ui.stickR;
+        stick.style.display = 'none';
+      }
+    }
+  }
+
+  // Eventos táctiles
+  window.addEventListener('touchstart', e => handleTouch(e, 'start'), {passive: false});
+  window.addEventListener('touchmove', e => handleTouch(e, 'move'), {passive: false});
+  window.addEventListener('touchend', e => handleTouch(e, 'end'), {passive: false});
+  window.addEventListener('touchcancel', e => handleTouch(e, 'end'), {passive: false});
+  
+
+  // Desktop: teclado
+  window.addEventListener('keydown', (e) => {
+    const k = (e.key || '').toLowerCase();
+    if(k === 'w' || k === 'arrowup') keys.up = true;
+    if(k === 's' || k === 'arrowdown') keys.down = true;
+    if(k === 'a' || k === 'arrowleft') keys.left = true;
+    if(k === 'd' || k === 'arrowright') keys.right = true;
+    if(k === 'p') { ui.pauseBtn.click(); }
+    if(k === 'm') { toggleMute(); }
+    if(k === ' ' && gameState === STATE.PLAY) { meleeAttack(player.angle); }
+  });
+  window.addEventListener('keyup', (e) => {
+    const k = (e.key || '').toLowerCase();
+    if(k === 'w' || k === 'arrowup') keys.up = false;
+    if(k === 's' || k === 'arrowdown') keys.down = false;
+    if(k === 'a' || k === 'arrowleft') keys.left = false;
+    if(k === 'd' || k === 'arrowright') keys.right = false;
+  });
+
+  // Desktop: ratón
+  window.addEventListener('mousemove', (e) => {
+    mouse.x = e.clientX; mouse.y = e.clientY; mouse.active = true;
+  });
+  window.addEventListener('mousedown', (e) => { if(e.button === 0) mouse.down = true; });
+  window.addEventListener('mouseup', (e) => { if(e.button === 0) mouse.down = false; });
+
+
+  // Botones de control
+  ui.muteBtn.onclick = (e) => { 
+    e.stopPropagation(); 
+    e.preventDefault();
+    toggleMute(); 
+  };
+  
+  ui.muteBtn.addEventListener('touchstart', (e) => {
+    e.stopPropagation();
+    e.preventDefault();
+    toggleMute();
+  }, {passive: false});
+  
+  ui.pauseBtn.onclick = (e) => { 
+    e.stopPropagation();
+    e.preventDefault();
+    if(gameState === STATE.PLAY){ 
+      gameState = STATE.PAUSE; 
+      ui.content.innerHTML = `
+        <h1>PAUSA</h1>
+        <div style="margin:20px 0; color:#ccc; font-size:20px;">
+          <div>Zona: ${wave}</div>
+          <div>Puntuación: ${player.score}</div>
+          <div>Nivel: ${player.lvl}</div>
+        </div>
+        <button class="btn-main" onclick="window.resumeGame()">CONTINUAR</button>
+      `; 
+      ui.overlay.style.display = 'flex'; 
+    }
+  };
+  
+  ui.pauseBtn.addEventListener('touchstart', (e) => {
+    e.stopPropagation();
+    e.preventDefault();
+    if(gameState === STATE.PLAY){ 
+      gameState = STATE.PAUSE; 
+      ui.content.innerHTML = `
+        <h1>PAUSA</h1>
+        <div style="margin:20px 0; color:#ccc; font-size:20px;">
+          <div>Zona: ${wave}</div>
+          <div>Puntuación: ${player.score}</div>
+          <div>Nivel: ${player.lvl}</div>
+        </div>
+        <button class="btn-main" onclick="window.resumeGame()">CONTINUAR</button>
+      `; 
+      ui.overlay.style.display = 'flex'; 
+    }
+  }, {passive: false});
+  
+  window.resumeGame = () => { 
+    gameState = STATE.PLAY; 
+    ui.overlay.style.display = 'none'; 
+  };
+  
+  
+  // Reintentar sin recargar (más estable en móvil/desktop)
+  window.retryGame = () => {
+    try { 
+      joyL.active = false; joyR.active = false;
+      joyL.dx = joyL.dy = 0; joyR.dx = joyR.dy = 0;
+      joyL.id = null; joyR.id = null;
+      if (typeof keys !== 'undefined') Object.keys(keys).forEach(k => keys[k] = false);
+      if (typeof mouse !== 'undefined') { mouse.down = false; mouseShootTimer = 0; }
+    } catch(e) {}
+    gameState = STATE.MENU;
+    ui.overlay.style.display = 'flex';
+    showCharSelect();
+  };
+
+// Iniciar
+  showCharSelect();
+})();
+</script>
+</body>
+</html>
