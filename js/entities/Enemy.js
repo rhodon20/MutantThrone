@@ -1,5 +1,5 @@
 class Enemy {
-  constructor(x, y, type, wave) {
+  constructor(x, y, type, wave, isMobile = false) {
     const data = ENEMIES[type];
     this.x = x;
     this.y = y;
@@ -7,11 +7,13 @@ class Enemy {
     this.hp = data.hp + wave * 3;
     this.maxHp = this.hp;
     this.type = type;
-    this.spd = data.spd + Math.random() * 0.4;
+    // Enemigos más lentos en móvil
+    this.spd = (data.spd + Math.random() * 0.4) * (isMobile ? 0.7 : 1);
     this.vx = 0;
     this.vy = 0;
     this.hitFlash = 0;
-    this.reload = 70 + Math.random() * 45;
+    // Recarga más lenta en móvil
+    this.reload = (70 + Math.random() * 45) * (isMobile ? 1.5 : 1);
     this.angle = 0;
     this.isBoss = false;
     this.aiBehavior = data.behavior;
@@ -22,6 +24,7 @@ class Enemy {
     this.trait = MathUtils.choice(['normal', 'agile', 'thick', 'sniper', 'panic']);
     this.modeTimer = 0;
     this.phaseSpin = Math.random() * Math.PI * 2;
+    this.isMobile = isMobile;
   }
 
   update(playerX, playerY) {
@@ -83,12 +86,16 @@ class Enemy {
   }
 
   shouldShoot() {
-    const shootChance = (this.aiBehavior === 'turret' || this.aiBehavior === 'kite') ? 0.95 : 0.75;
+    // Menos probabilidad de disparar en móvil
+    const baseShootChance = (this.aiBehavior === 'turret' || this.aiBehavior === 'kite') ? 0.95 : 0.75;
+    const shootChance = this.isMobile ? baseShootChance * 0.6 : baseShootChance;
     return this.reload <= 0 && Math.random() < shootChance;
   }
 
   getReloadTime() {
     const traitReloadMul = this.trait === 'sniper' ? 0.78 : (this.trait === 'panic' ? 0.88 : 1);
-    return (62 + Math.random() * 34) * traitReloadMul;
+    // Recarga más lenta en móvil
+    const mobileMul = this.isMobile ? 1.5 : 1;
+    return (62 + Math.random() * 34) * traitReloadMul * mobileMul;
   }
 }

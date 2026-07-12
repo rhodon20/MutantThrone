@@ -1,5 +1,5 @@
 class Player {
-  constructor(x, y, charKey) {
+  constructor(x, y, charKey, isMobile = false) {
     const charData = CHARACTERS[charKey];
     this.x = x;
     this.y = y;
@@ -48,6 +48,19 @@ class Player {
     this.__frenzyActive = 0;
     this.__smokeActive = 0;
     this.__shieldActive = 0;
+    this.isMobile = isMobile;
+    
+    // Stats base para tracking
+    this.baseStats = {
+      maxHp: charData.hp,
+      speed: 3.5 * charData.spd,
+      damageMult: charData.dmgMul || 1,
+      damageReduction: charData.damageReduction || 0,
+      dodgeChance: charData.dodge || 0,
+      critChance: 0.05,
+      critMult: 1.8,
+      reloadMul: charData.reloadMul || 1
+    };
   }
 
   switchSlot(slot) {
@@ -130,7 +143,8 @@ class Player {
 
     const reduced = Math.max(1, Math.round(amount * (1 - (this.damageReduction || 0))));
     this.hp -= reduced;
-    this.iframe = 25;
+    // Más iframe en móvil para dar más tiempo de reacción
+    this.iframe = this.isMobile ? 40 : 25;
 
     if (this.hp <= 0) {
       this.hp = 0;
@@ -157,5 +171,70 @@ class Player {
 
   isVisible() {
     return this.__smokeActive <= 0;
+  }
+  
+  getStats() {
+    return {
+      maxHp: {
+        base: this.baseStats.maxHp,
+        current: this.maxHp,
+        change: this.maxHp - this.baseStats.maxHp,
+        percent: ((this.maxHp / this.baseStats.maxHp - 1) * 100).toFixed(0)
+      },
+      speed: {
+        base: this.baseStats.speed,
+        current: this.speed,
+        change: this.speed - this.baseStats.speed,
+        percent: ((this.speed / this.baseStats.speed - 1) * 100).toFixed(0)
+      },
+      damage: {
+        base: this.baseStats.damageMult,
+        current: this.damageMult,
+        change: this.damageMult - this.baseStats.damageMult,
+        percent: ((this.damageMult - 1) * 100).toFixed(0)
+      },
+      damageReduction: {
+        base: this.baseStats.damageReduction,
+        current: this.damageReduction,
+        change: this.damageReduction - this.baseStats.damageReduction,
+        percent: (this.damageReduction * 100).toFixed(0)
+      },
+      dodge: {
+        base: this.baseStats.dodgeChance,
+        current: this.dodgeChance,
+        change: this.dodgeChance - this.baseStats.dodgeChance,
+        percent: (this.dodgeChance * 100).toFixed(0)
+      },
+      critChance: {
+        base: this.baseStats.critChance,
+        current: this.critChance,
+        change: this.critChance - this.baseStats.critChance,
+        percent: (this.critChance * 100).toFixed(0)
+      },
+      critMult: {
+        base: this.baseStats.critMult,
+        current: this.critMult,
+        change: this.critMult - this.baseStats.critMult,
+        percent: ((this.critMult - 1) * 100).toFixed(0)
+      },
+      reloadSpeed: {
+        base: this.baseStats.reloadMul,
+        current: this.__reloadMul,
+        change: this.__reloadMul - this.baseStats.reloadMul,
+        percent: ((1 - this.__reloadMul) * 100).toFixed(0)
+      },
+      pierceChance: {
+        base: 0,
+        current: this.pierceChance,
+        change: this.pierceChance,
+        percent: (this.pierceChance * 100).toFixed(0)
+      },
+      lifeSteal: {
+        base: 0,
+        current: this.lifeSteal,
+        change: this.lifeSteal,
+        percent: (this.lifeSteal * 100).toFixed(0)
+      }
+    };
   }
 }

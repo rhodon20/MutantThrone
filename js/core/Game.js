@@ -5,11 +5,16 @@ class Game {
     this.input = new InputManager(this.canvas);
     this.audio = new AudioManager();
     this.save = new SaveManager();
-    this.waveSystem = new WaveSystem();
+    this.waveSystem = new WaveSystem(this.isMobile);
     this.lootSystem = new LootSystem();
     this.mutationSystem = new MutationSystem();
     this.difficultyDirector = new DifficultyDirector();
     this.levelGenerator = new LevelGenerator(this.renderer.width, this.renderer.height);
+
+    // Detección de móvil para ajustes de jugabilidad
+    this.isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) || 
+                    ('ontouchstart' in window) || 
+                    (window.innerWidth < 768);
 
     this.STATE = { MENU: 'menu', PLAY: 'play', PAUSE: 'pause', GAMEOVER: 'gameover', WEAPON_CHOICE: 'weapon_choice' };
     this.gameState = this.STATE.MENU;
@@ -39,6 +44,9 @@ class Game {
       content: document.getElementById('overlay-content'),
       pauseBtn: document.getElementById('pause-btn'),
       muteBtn: document.getElementById('mute-btn'),
+      statsBtn: document.getElementById('stats-btn'),
+      statsOverlay: document.getElementById('statsOverlay'),
+      statsContent: document.getElementById('statsContent'),
       reloadIndicator: document.getElementById('reloadIndicator'),
       reloadFill: document.getElementById('reloadFill'),
       enemiesCount: document.getElementById('enemiesCount'),
@@ -80,6 +88,14 @@ class Game {
       if (this.gameState === this.STATE.PLAY) this.pause();
     };
 
+    this.ui.statsBtn.onclick = (e) => {
+      e.stopPropagation();
+      e.preventDefault();
+      if (this.player && this.gameState === this.STATE.PLAY) {
+        this.showStats();
+      }
+    };
+
     window.retryGame = () => {
       this.input.reset();
       this.gameState = this.STATE.MENU;
@@ -90,6 +106,13 @@ class Game {
     window.resumeGame = () => {
       this.gameState = this.STATE.PLAY;
       this.ui.overlay.style.display = 'none';
+    };
+
+    window.closeStats = () => {
+      this.ui.statsOverlay.style.display = 'none';
+      if (this.gameState === this.STATE.PAUSE) {
+        this.gameState = this.STATE.PLAY;
+      }
     };
   }
 
@@ -165,7 +188,16 @@ class Game {
     const c = CHARACTERS[charKey];
     if (!c || !this.save.isCharacterUnlocked(charKey)) return;
 
-    this.player = new Player(this.renderer.width / 2, this.renderer.height / 2, charKey);
+    this.player = new Player(this.renderer.width / 2, this.renderer.height / 2, charKey, this.isMobile);
+    
+    // Ajustes para móvil: más vida, más iframe, cámara más alejada
+    if (this.isMobile) {
+      this.player.maxHp = Math.floor(this.player.maxHp * 1.5);
+      this.player.hp = this.player.maxHp;
+      this.player.r = 16; // Jugador ligeramente más grande para mejor visibilidad
+      this.player.baseStats.maxHp = this.player.maxHp;
+    }
+    
     this.bullets = [];
     this.enemies = [];
     this.particles = [];
@@ -858,6 +890,68 @@ class Game {
       <button class="btn-main" onclick="window.resumeGame()">CONTINUAR</button>
     `;
     this.ui.overlay.style.display = 'flex';
+  }
+
+  showStats() {
+    const prevState = this.gameState;
+    this.gameState = this.STATE.PAUSE;
+    
+    const stats = this.player.getStats();
+    
+    const formatChange = (change, percent, invert = false) => {
+      if (Math.abs(change) < 0.001) return '<span class="stat-change neutral">--</span>';
+      const isPositive = invert ? change < 0 : change > 0;
+      const className = isPositive ? 'positive' : 'negative';
+      const sign = change > 0 ? '+' : '';
+      return `<span class="stat-change ${className}">${sign}${percent}%</span>`;
+    };
+    
+    this.ui.statsContent.innerHTML = `
+      <h2>ESTADÍSTICAS</h2>
+      <div class="stat-item">
+        <span class="stat-label">VIDA MÁXIMA</span>
+        <span class="stat-value">${Math.floor(stats.maxHp.current)} ${formatChange(stats.maxHp.change, stats.maxHp.percent)}</span>
+      </div>
+      <div class="stat-item">
+        <span class="stat-label">VELOCIDAD</span>
+        <span class="stat-value">${stats.speed.current.toFixed(2)} ${formatChange(stats.speed.change, stats.speed.percent)}</span>
+      </div>
+      <div class="stat-item">
+        <span class="stat-label">DAÑO</span>
+        <span class="stat-value">x${stats.damage.current.toFixed(2)} ${formatChange(stats.damage.change, stats.damage.percent)}</span>
+      </div>
+      <div class="stat-item">
+        <span class="stat-label">REDUCCIÓN DAÑO</span>
+        <span class="stat-value">${(stats.damageReduction.current * 100).toFixed(0)}% ${formatChange(stats.damageReduction.change, stats.damageReduction.percent)}</span>
+      </div>
+      <div class="stat-item">
+        <span class="stat-label">ESQUIVA</span>
+        <span class="stat-value">${(stats.dodge.current * 100).toFixed(0)}% ${formatChange(stats.dodge.change, stats.dodge.percent)}</span>
+      </div>
+      <div class="stat-item">
+        <span class="stat-label">CRÍTICO</span>
+        <span class="stat-value">${(stats.critChance.current * 100).toFixed(0)}% ${formatChange(stats.critChance.change, stats.critChance.percent)}</span>
+      </div>
+      <div class="stat-item">
+        <span class="stat-label">MULT. CRÍTICO</span>
+        <span class="stat-value">x${stats.critMult.current.toFixed(2)} ${formatChange(stats.critMult.change, stats.critMult.percent)}</span>
+      </div>
+      <div class="stat-item">
+        <span class="stat-label">VEL. RECARGA</span>
+        <span class="stat-value">${((1 - stats.reloadSpeed.current) * 100).toFixed(0)}% ${formatChange(stats.reloadSpeed.change, stats.reloadSpeed.percent, true)}</span>
+      </div>
+      <div class="stat-item">
+        <span class="stat-label">PERFORACIÓN</span>
+        <span class="stat-value">${(stats.pierceChance.current * 100).toFixed(0)}% ${formatChange(stats.pierceChance.change, stats.pierceChance.percent)}</span>
+      </div>
+      <div class="stat-item">
+        <span class="stat-label">ROBO DE VIDA</span>
+        <span class="stat-value">${(stats.lifeSteal.current * 100).toFixed(0)}% ${formatChange(stats.lifeSteal.change, stats.lifeSteal.percent)}</span>
+      </div>
+      <button id="closeStatsBtn" onclick="window.closeStats()">CERRAR</button>
+    `;
+    
+    this.ui.statsOverlay.style.display = 'flex';
   }
 
   gameOver() {

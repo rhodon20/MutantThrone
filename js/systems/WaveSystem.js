@@ -1,5 +1,5 @@
 class WaveSystem {
-  constructor() {
+  constructor(isMobile = false) {
     this.wave = 1;
     this.enemiesToSpawn = 0;
     this.spawnCooldown = 0;
@@ -10,12 +10,16 @@ class WaveSystem {
     this.finalZone = 15;
     this.bossDefeated = false;
     this.missionCompleted = false;
+    this.isMobile = isMobile;
   }
 
   startWave(width, height, biome) {
     this.isLevelTransition = false;
-    this.enemiesToSpawn = 7 + Math.floor(this.wave * 3.2);
-    this.spawnCooldown = 24;
+    // Menos enemigos en móvil para reducir caos
+    const baseEnemies = 7 + Math.floor(this.wave * 3.2);
+    this.enemiesToSpawn = this.isMobile ? Math.floor(baseEnemies * 0.7) : baseEnemies;
+    // Spawn más lento en móvil
+    this.spawnCooldown = this.isMobile ? 36 : 24;
     this.waveTimer = 60;
 
     if (this.wave % 3 === 0 || this.wave === this.finalZone) {
@@ -50,7 +54,7 @@ class WaveSystem {
       attempts++;
     } while (d < 250 && attempts < 30);
 
-    return new Enemy(ex, ey, type, this.wave);
+    return new Enemy(ex, ey, type, this.wave, this.isMobile);
   }
 
   update() {
@@ -60,7 +64,8 @@ class WaveSystem {
       this.waveTimer = Math.max(0, this.waveTimer - (1 / 60));
       this.spawnCooldown--;
       if (this.spawnCooldown <= 0) {
-        this.spawnCooldown = 16 + Math.floor(Math.random() * 16);
+        // Spawn más lento en móvil
+        this.spawnCooldown = this.isMobile ? (24 + Math.floor(Math.random() * 24)) : (16 + Math.floor(Math.random() * 16));
         return 'spawn';
       }
     }

@@ -12,7 +12,7 @@ class MutationSystem {
       const b = document.createElement('button');
       b.className = 'btn-char';
       const catColor = MUTATION_CATEGORIES[m.category]?.color || '#c9aa7e';
-      b.innerHTML = `<h3>${m.name}</h3><small>${m.desc}</small><span class="lock-tag" style="color:${catColor}">${MUTATION_CATEGORIES[m.category]?.name || ''}</span>`;
+      b.innerHTML = `<h3>${m.name}</h3><small>${m.desc}</small><span class="mutation-category" style="color:${catColor}">${MUTATION_CATEGORIES[m.category]?.name || ''}</span>`;
       b.onclick = () => {
         m.apply(player);
         ui.overlay.style.display = 'none';
